@@ -15,7 +15,7 @@ import { getAppDictionary } from "@/lib/app-i18n";
 
 import { cancelRideAction, inviteRiderAction, joinRideAction, leaveRideAction } from "@/app/[locale]/app/actions";
 
-export function RideDetailContent({ride, viewer, locale, connections=[], notice, clubMode=false, backHref, actions}: {ride:RideDetail;viewer:Viewer;locale:Locale;connections?:RiderConnection[];notice?:string;clubMode?:boolean;backHref?:string;actions?:ReactNode}) {
+export function RideDetailContent({ride, viewer, locale, connections=[], notice, clubMode=false, backHref, actions, meetingPlace}: {ride:RideDetail;viewer:Viewer;locale:Locale;connections?:RiderConnection[];notice?:string;clubMode?:boolean;backHref?:string;actions?:ReactNode;meetingPlace?:ReactNode}) {
   const t=getAppDictionary(locale);
   const invitedIds=new Set(ride.invites.map(i=>i.inviteeId));
   const inviteable=connections.filter(c=>c.state==="accepted"&&!invitedIds.has(c.counterpart.id));
@@ -32,7 +32,7 @@ export function RideDetailContent({ride, viewer, locale, connections=[], notice,
             <div><dt>{t("common.host")}</dt><dd>{ride.hostName ?? "Bike Me"}</dd></div>
             <div><dt>{t("rides.discipline")}</dt><dd>{clubMode?t(ride.discipline==="ROAD"?"discipline.road":ride.discipline==="GRAVEL"?"discipline.gravel":ride.discipline==="MTB"?"discipline.mtb":"discipline.city"):ride.discipline}</dd></div>
             <div><dt>{t("rides.distance")}</dt><dd>{formatDistance(locale, ride.distanceKm, viewer.profile.unitSystem)}</dd></div>
-            <div><dt>{t("rides.meeting")}</dt><dd>{ride.meetingAddress ?? "—"}</dd></div>
+            <div><dt>{t("rides.meeting")}</dt><dd>{meetingPlace ?? ride.meetingAddress ?? "—"}</dd></div>
             <div><dt>{t("common.participants")}</dt><dd>{ride.participantCount}{ride.maxParticipants ? ` / ${ride.maxParticipants}` : ""}</dd></div>
           </dl>
           <div className="bike-app-actions bike-app-detail-actions">

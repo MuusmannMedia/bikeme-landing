@@ -3,10 +3,33 @@ import { allRideRows, AppDataError, loadRideDetail, normalizeRide, rideProjectio
 import type { RideDetail, RideSummary, Hotspot, UnitSystem, Viewer } from "../app-model";
 import { createClubReadApi } from "./api";
 import { clubError, ClubError } from "./membership-types";
+import { findNearbyMeetingName, meetingCoordinates, savedMeetingPlace, type ClubMeetingPlace } from "./meeting-place";
 import { clubRideAvailable, parseClubRide } from "./ride-contract";
 import { sendClubRideInvites, settleClubRidePush } from "./ride-invites";
 import { isClubId } from "./types";
-export type ClubRideData = { invitedIds: string[]; rides: RideSummary[]; selected: RideDetail | null; selectedUnavailable: boolean; hotspots: Hotspot[]; units: UnitSystem; viewer: Viewer };
+export type ClubRideData = { invitedIds: string[]; rides: RideSummary[]; selected: RideDetail | null; selectedMeetingPlace: ClubMeetingPlace | null; selectedUnavailable: boolean; hotspots: Hotspot[]; units: UnitSystem; viewer: Viewer };
+
+async function loadClubMeetingPlace(client: SupabaseClient, ride: RideDetail): Promise<ClubMeetingPlace | null> {
+  if (ride.hotspotId) {
+    const { data } = await client.from("ride_hotspots").select("name").eq("id", ride.hotspotId).maybeSingle();
+    const hotspotName = savedMeetingPlace(data?.name ?? null);
+    if (hotspotName) return { name: hotspotName, approximate: false };
+  }
+  const label = savedMeetingPlace(ride.meetingAddress);
+  if (label) return { name: label, approximate: false };
+  let coordinates = meetingCoordinates(ride.meetingAddress);
+  if (!ride.meetingAddress?.trim() && ride.clubId) {
+    const { data } = await client.from("rides").select("latitude,longitude")
+      .eq("id", ride.id).eq("club_id", ride.clubId).maybeSingle();
+    if (data?.latitude != null && data.longitude != null) {
+      coordinates = meetingCoordinates(`${data.latitude}, ${data.longitude}`);
+    }
+  }
+  if (!coordinates) return null;
+  const nearbyName = await findNearbyMeetingName(coordinates);
+  return nearbyName ? { name: nearbyName, approximate: true } : null;
+}
+
 export function createClubRideApi(client: SupabaseClient, actor: string, notify?: (rideId:string,ids:string[])=>Promise<boolean>) {
   async function club(id: string) { return createClubReadApi(client, actor).detail(id); }
   async function ride(clubId: string, rideId: string) {
@@ -55,6 +78,8 @@ export function createClubRideApi(client: SupabaseClient, actor: string, notify?
         }
       }
 
+      const selectedMeetingPlace = selected ? await loadClubMeetingPlace(client, selected) : null;
+
       // Recheck membership after the payload is assembled, and use that
       // authorized roster for the header as well as the ride list.
       const membership = await club(clubId);
@@ -65,6 +90,7 @@ export function createClubRideApi(client: SupabaseClient, actor: string, notify?
         viewer,
         rides: rows.map(row => normalizeRide(row, membership.members.find(member => member.user_id === row.host_id)?.display_name ?? null, joinedIds)),
         selected,
+        selectedMeetingPlace,
         selectedUnavailable,
         hotspots,
         units: viewer.profile.unitSystem

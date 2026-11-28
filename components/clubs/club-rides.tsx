@@ -15,6 +15,7 @@ export type ClubRideActionState={busy:boolean;intent:ClubRideIntent|null;message
 export function ClubRides({club,data,locale,userId,creation,created,operation,act,onAccessLost,calendarDay}: {club:Club;data:ClubRideData;locale:Locale;userId:string;creation:boolean;created?:string;operation:ClubRideActionState;act:(input:ClubRideIntent)=>Promise<void>;onAccessLost:(auth:boolean)=>void;calendarDay?:string}) {
   const t=getAppDictionary(locale), text=(key:Parameters<typeof clubRideText>[1])=>clubRideText(locale,key);
   const ride=data.selected,base=clubRideHref(locale,club.id);
+  const meetingPlace = data.selectedMeetingPlace;
   const [selection,setSelection]=useState<string[]>([]), [clock,setClock]=useState(()=>Date.now());
   const dialog=useRef<HTMLDialogElement>(null), trigger=useRef<HTMLButtonElement>(null);
   useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),1000);return()=>clearInterval(timer);},[]);
@@ -31,7 +32,11 @@ export function ClubRides({club,data,locale,userId,creation,created,operation,ac
     {ride ? <>
       <p className="bike-app-actions"><span className="bike-app-chip" data-tone="purple">{club.name}</span><span className="bike-app-chip">{text(status)}</span></p>
       {!available?<p role="status">{text("unavailable")}</p>:null}
-      <RideDetailContent ride={ride} viewer={data.viewer} locale={locale} clubMode backHref={calendarDay ? base+"?date="+encodeURIComponent(calendarDay) : base} actions={available?<>
+      <RideDetailContent ride={ride} viewer={data.viewer} locale={locale} clubMode backHref={calendarDay ? base+"?date="+encodeURIComponent(calendarDay) : base}
+        meetingPlace={meetingPlace?.approximate ? <>
+          {t("rides.meetingNearby").replace("{name}", meetingPlace.name)}
+          <br /><small className="bike-app-muted"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a></small>
+        </> : meetingPlace?.name ?? t("rides.meetingUnnamed")} actions={available?<>
         {ride.hostId===userId?<button ref={trigger} className="bike-app-button bike-app-button-danger" disabled={blocked} onClick={()=>dialog.current?.showModal()}>{t("rides.cancelRide")}</button>:<>
           {ownInvite&&!ownInvite.acceptedAt&&!ownInvite.declinedAt?<><p>{text("invitation")}</p><button className="bike-app-button" disabled={blocked} onClick={()=>void send("respond",{accept:true})}>{text("accept")}</button><button className="bike-app-button bike-app-button-secondary" disabled={blocked} onClick={()=>void send("respond",{accept:false})}>{text("decline")}</button></>:<button className="bike-app-button" disabled={blocked} onClick={()=>void send(ride.joined?"leave":"join")}>{t(ride.joined?"common.leave":"common.join")}</button>}
         </>}

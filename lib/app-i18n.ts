@@ -109,6 +109,8 @@ const text = {
   "rides.noRides": ["No authorized upcoming rides were found.", "Ingen tilgængelige kommende ture blev fundet.", "Keine zugänglichen kommenden Touren gefunden.", "No se encontraron próximas rutas autorizadas.", "Nessun prossimo giro autorizzato trovato.", "Aucune prochaine sortie autorisée trouvée.", "Geen toegankelijke komende ritten gevonden."],
   "rides.details": ["Ride details", "Turdetaljer", "Tourdetails", "Detalles de la ruta", "Dettagli del giro", "Détails de la sortie", "Ritdetails"],
   "rides.meeting": ["Meeting point", "Mødested", "Treffpunkt", "Punto de encuentro", "Punto d’incontro", "Point de rendez-vous", "Verzamelpunt"],
+  "rides.meetingNearby": ["Near {name}", "Ved {name}", "Nahe {name}", "Cerca de {name}", "Vicino a {name}", "Près de {name}", "Bij {name}"],
+  "rides.meetingUnnamed": ["Unnamed meeting point", "Mødested uden navn", "Treffpunkt ohne Namen", "Punto de encuentro sin nombre", "Punto d’incontro senza nome", "Point de rendez-vous sans nom", "Verzamelpunt zonder naam"],
   "rides.discipline": ["Discipline", "Disciplin", "Disziplin", "Disciplina", "Disciplina", "Discipline", "Discipline"],
   "rides.pace": ["Pace", "Tempo", "Tempo", "Ritmo", "Ritmo", "Allure", "Tempo"],
   "rides.distance": ["Distance", "Distance", "Distanz", "Distancia", "Distanza", "Distance", "Afstand"],
