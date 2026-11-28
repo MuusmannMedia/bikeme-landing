@@ -36,9 +36,16 @@ export function ClubHeader({ club, locale, selected }: { club: Club; locale: Loc
   const t = getAppDictionary(locale);
   const base = `/${locale}/app/clubs/${club.id}`;
   const canEdit = club.canEditProfile && (club.role === "owner" || club.role === "admin");
-  return <section className="bike-app-club-masthead">
-    <header className="bike-app-page-header bike-app-club-header bike-app-club-header-compact">
-      <h1>{club.name}</h1>
+  return <header className="bike-app-club-heading">
+    <h1>{club.name}</h1>
+    <div className="bike-app-club-controls">
+      <ClubNavigation label={t("clubs.pages")} selected={selected} links={[
+        {key:"details",href:base,label:t("clubs.home")},
+        {key:"rides",href:`${base}/rides`,label:calendarText(locale).title},
+        {key:"posts",href:`${base}/posts`,label:contentText(locale,"title")},
+        {key:"members",href:`${base}/members`,label:t("clubs.members")},
+        {key:"gallery",href:`${base}/gallery`,label:galleryText(locale,"title")}
+      ]}/>
       <ClubMenu label={t("clubs.menu")} navigation>
         <Link prefetch={false} className="bike-app-nav-link" href={base} aria-current={selected === "details" ? "page" : undefined}>
           {t("clubs.description")}
@@ -50,14 +57,6 @@ export function ClubHeader({ club, locale, selected }: { club: Club; locale: Loc
         <Link prefetch={false} className="bike-app-nav-link" href={`${base}/preview`}>{t("clubs.viewClub")}</Link>
         <a className="bike-app-nav-link" href={`/${locale}/app/clubs/mine`}>{t("clubs.back")}</a>
       </ClubMenu>
-    </header>
-    <ClubNavigation label={t("clubs.pages")} selected={selected} links={[
-      {key:"details",href:base,label:t("clubs.home")},
-      {key:"rides",href:`${base}/rides`,label:calendarText(locale).title},
-      {key:"posts",href:`${base}/posts`,label:contentText(locale,"title")},
-      {key:"members",href:`${base}/members`,label:t("clubs.members")},
-      {key:"gallery",href:`${base}/gallery`,label:galleryText(locale,"title")}
-    ]}/>
-
-  </section>;
+    </div>
+  </header>;
 }
