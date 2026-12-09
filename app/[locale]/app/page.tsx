@@ -1,20 +1,24 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { AppEmpty, AppNotice, AppPageHeader, AppPanel } from "@/components/app-ui";
+import { AppNotice, AppPageHeader, AppPanel } from "@/components/app-ui";
+import { OverviewActivity } from "@/components/overview-activity";
 import { OverviewCoach } from "@/components/overview-coach";
-import { RideCard } from "@/components/ride-card";
-import { listAuthorizedRides, listConnections, listRideHistory, listRideInterest, listRideInvites, loadViewer } from "@/lib/app-data";
-import { formatDate, formatDistance } from "@/lib/app-format";
+import {
+  OverviewClubNews, OverviewConnectedRides, OverviewLatestRide, OverviewNextRide, OverviewReplies
+} from "@/components/overview-dashboard";
+import { listConnections, listRideHistory, listRideInterest, listRideInvites, loadRideHistoryDetail, loadViewer } from "@/lib/app-data";
+import { trimRouteForPrivacy } from "@/lib/app-format";
 import { getAppDictionary } from "@/lib/app-i18n";
 import {
   overviewRecentRideLimit,
-  selectAcceptedConnections,
+  selectOverviewClubUpdates,
+  selectOverviewRides,
   selectPendingReceivedInterest,
   selectPendingReceivedInvites
 } from "@/lib/app-overview";
 import { isLocale } from "@/lib/locales";
 import { selectOverviewCoach } from "@/lib/overview-coach";
+import { getOverviewMeetingPlace, listOverviewActivity, listOverviewRides, loadOverviewClubNews } from "@/lib/overview-data";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -32,66 +36,60 @@ export default async function ProtectedPage({ params, searchParams }: ProtectedP
   const t = getAppDictionary(locale);
   const client = await createClient();
   const viewer = await loadViewer(client);
-  const [ridesResult, connectionsResult, invitesResult, interestResult, historyResult] = await Promise.allSettled([
-    listAuthorizedRides(client, viewer.userId),
-    listConnections(client, viewer.userId),
-    listRideInvites(client, viewer.userId),
-    listRideInterest(client, viewer.userId),
-    viewer.access.hasPro ? listRideHistory(client, viewer.userId, overviewRecentRideLimit) : Promise.resolve([])
+  const { userId } = viewer;
+  const { unitSystem: units, hideStartEnd } = viewer.profile;
+  const now = new Date();
+  const [rides, connections, invites, interest, recent, activity, clubs] = await Promise.allSettled([
+    listOverviewRides(client, userId, now),
+    listConnections(client, userId),
+    listRideInvites(client, userId),
+    listRideInterest(client, userId),
+    viewer.access.hasPro ? listRideHistory(client, userId, overviewRecentRideLimit) : Promise.resolve([]),
+    viewer.access.hasPro ? listOverviewActivity(client, userId, now) : Promise.resolve(null),
+    loadOverviewClubNews(client)
   ]);
-  const rides = ridesResult.status === "fulfilled" ? ridesResult.value : [];
-  const connections = connectionsResult.status === "fulfilled" ? connectionsResult.value : [];
-  const invites = invitesResult.status === "fulfilled" ? invitesResult.value : [];
-  const interest = interestResult.status === "fulfilled" ? interestResult.value : [];
-  const history = historyResult.status === "fulfilled" ? historyResult.value : [];
-  const nextRide = rides[0] ?? null;
-  const coach = selectOverviewCoach({ locale, userId: viewer.userId, rides, history, units: viewer.profile.unitSystem });
-  const pendingInvites = selectPendingReceivedInvites(invites);
-  const pendingInterest = selectPendingReceivedInterest(interest);
-  const acceptedConnections = selectAcceptedConnections(connections);
-  const recentValue = viewer.access.hasPro ? history.length : t("common.pro");
-  const invitationsHref = `/${locale}/app/requests?view=invites`;
-  const interestHref = `/${locale}/app/requests?view=interest`;
-  const connectionsHref = `/${locale}/app/riders?view=connected`;
-  const historyHref = `/${locale}/app/history?view=recent`;
-  const metricLabel = (label: string, value: string | number) => t("overview.viewMetric")
-    .replace("{label}", label)
-    .replace("{value}", String(value));
+  const upcoming = rides.status === "fulfilled" ? rides.value : [];
+  const history = recent.status === "fulfilled"
+    ? recent.value.filter(ride => Date.parse(ride.startedAt) <= now.getTime()) : [];
+  const latest = history[0];
+  const { next, suggested, connected, clubUpdates } = selectOverviewRides(
+    upcoming, connections.status === "fulfilled" ? connections.value : [], userId, now.getTime()
+  );
+  const [meeting, details] = await Promise.all([
+    next ? getOverviewMeetingPlace(client, next).catch(() => null) : null,
+    latest ? loadRideHistoryDetail(client, userId, latest.id).catch(() => null) : null
+  ]);
+  const latestPoints = trimRouteForPrivacy(details?.route ?? [], hideStartEnd);
+  const coachInput = { locale, userId, history, units, now: now.getTime() };
+  const coach = selectOverviewCoach({ ...coachInput, rides: next ? [next] : [] });
+  const activityInsight = next ? selectOverviewCoach({ ...coachInput, rides: [] }) : null;
+  const updates = selectOverviewClubUpdates([
+    ...(clubs.status === "fulfilled" ? clubs.value.updates : []), ...clubUpdates
+  ]);
+  const clubLoadFailed = clubs.status === "rejected" || clubs.value.failed;
+  const pendingInvites = selectPendingReceivedInvites(invites.status === "fulfilled" ? invites.value : []);
+  const pendingInterest = selectPendingReceivedInterest(interest.status === "fulfilled" ? interest.value : []);
+  const replyDataFailed = invites.status === "rejected" || interest.status === "rejected";
   const { notice } = await searchParams;
-  const hasLoadError = [ridesResult, connectionsResult, invitesResult, interestResult, historyResult].some((result) => result.status === "rejected");
+
   return (
     <>
-      <AppPageHeader eyebrow={t("shell.eyebrow")} title={t("overview.title")} intro={t("overview.intro")} />
-      <AppNotice locale={locale} code={hasLoadError ? "data" : notice} />
+      <AppPageHeader title={t("overview.title")} intro={t("overview.intro")} />
+      <AppNotice locale={locale} code={notice ?? (replyDataFailed || recent.status === "rejected" ? "data" : null)} />
       <OverviewCoach locale={locale} message={coach} />
-      <div className="bike-app-grid" data-columns="4">
-        <Link aria-label={metricLabel(t("overview.invitations"), pendingInvites.length)} className="bike-app-stat" href={invitationsHref}><span>{t("overview.invitations")}</span><strong>{pendingInvites.length}</strong></Link>
-        <Link aria-label={metricLabel(t("overview.interest"), pendingInterest.length)} className="bike-app-stat" href={interestHref}><span>{t("overview.interest")}</span><strong>{pendingInterest.length}</strong></Link>
-        <Link aria-label={metricLabel(t("overview.connections"), acceptedConnections.length)} className="bike-app-stat" href={connectionsHref}><span>{t("overview.connections")}</span><strong>{acceptedConnections.length}</strong></Link>
-        <Link aria-label={metricLabel(t("overview.recent"), recentValue)} className="bike-app-stat" href={historyHref}><span>{t("overview.recent")}</span><strong>{recentValue}</strong></Link>
-      </div>
+      <OverviewReplies locale={locale} invites={pendingInvites.length} interest={pendingInterest.length} />
       <div className="bike-app-grid bike-app-overview-grid" data-columns="2">
-        <AppPanel title={t("overview.nextRide")} action={<Link href={`/${locale}/app/rides`}>{t("common.view")}</Link>}>
-          {nextRide ? <RideCard ride={nextRide} locale={locale} units={viewer.profile.unitSystem} t={t} /> : <AppEmpty>{t("overview.noUpcoming")}</AppEmpty>}
-        </AppPanel>
-        <AppPanel title={t("overview.invitations")} action={<Link href={invitationsHref}>{t("common.view")}</Link>}>
-          {pendingInvites.length ? <ul className="bike-app-list">{pendingInvites.slice(0, 4).map((invite) => (
-            <li key={`${invite.rideId}-${invite.inviteeId}`} className="bike-app-list-item">
-              <div className="bike-app-list-main"><div><strong>{invite.rideTitle ?? t("rides.details")}</strong><small>{invite.counterpart?.displayName ?? "Bike Me"}{invite.rideStartTime ? ` · ${formatDate(locale, invite.rideStartTime)}` : ""}</small></div></div>
-              <Link className="bike-app-button bike-app-button-secondary bike-app-button-small" href={invitationsHref}>{t("common.view")}</Link>
-            </li>
-          ))}</ul> : <AppEmpty>{t("common.empty")}</AppEmpty>}
-        </AppPanel>
-        <AppPanel title={t("overview.interest")} action={<Link href={interestHref}>{t("common.view")}</Link>}>
-          {pendingInterest.length ? <ul className="bike-app-list">{pendingInterest.slice(0, 4).map((item) => (
-            <li key={item.id} className="bike-app-list-item"><div className="bike-app-list-main"><div><strong>{item.counterpart?.displayName ?? "Bike Me"}</strong><small>{formatDate(locale, item.windowStartDate)}</small></div></div><span className="bike-app-chip" data-tone="purple">{t("common.pending")}</span></li>
-          ))}</ul> : <AppEmpty>{t("common.empty")}</AppEmpty>}
-        </AppPanel>
-        <AppPanel title={t("overview.recent")} action={<Link href={historyHref}>{t("common.view")}</Link>}>
-          {viewer.access.hasPro && history.length ? <ul className="bike-app-list">{history.map((ride) => (
-            <li key={ride.id} className="bike-app-list-item"><div className="bike-app-list-main"><div><strong>{ride.title}</strong><small>{formatDate(locale, ride.startedAt)} · {formatDistance(locale, ride.distanceKm, viewer.profile.unitSystem)}</small></div></div><Link className="bike-app-button bike-app-button-secondary bike-app-button-small" href={`/${locale}/app/history/${ride.id}`}>{t("common.view")}</Link></li>
-          ))}</ul> : <AppEmpty>{viewer.access.hasPro ? t("common.empty") : t("access.lockedTitle")}</AppEmpty>}
-        </AppPanel>
+        {activity.status === "fulfilled"
+          ? <OverviewActivity rides={activity.value} now={now.toISOString()} locale={locale} units={units} />
+          : <AppPanel title={t("overview.week")}><p className="bike-app-muted">{t("overview.sectionUnavailable")}</p></AppPanel>}
+        <OverviewNextRide ride={next} meeting={meeting} suggestions={suggested} locale={locale} units={units}
+          failed={rides.status === "rejected"} />
+        <OverviewClubNews updates={updates} hasClubs={clubs.status === "fulfilled" && clubs.value.count > 0}
+          failed={clubLoadFailed || rides.status === "rejected"} locale={locale} />
+        {latest ? <OverviewLatestRide ride={latest} points={latestPoints} locale={locale} units={units}
+          insight={activityInsight?.situation === "long" ? activityInsight : null} /> : null}
+        <OverviewConnectedRides rides={connected} locale={locale} units={units}
+          failed={rides.status === "rejected" || connections.status === "rejected"} />
       </div>
     </>
   );

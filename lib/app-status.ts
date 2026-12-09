@@ -470,6 +470,11 @@ function startOfWeek(date: Date, timeZone: string): Date {
   return addZonedDays(startOfZonedDay(date, timeZone), -((index + 6) % 7), timeZone);
 }
 
+export function getStatusWeek(date: Date, timeZone: string, weeksAgo = 0) {
+  const start = addZonedDays(startOfWeek(date, timeZone), -7 * weeksAgo, timeZone);
+  return { id: statusDateKey(start, timeZone), weekNumber: isoWeekNumber(start, timeZone) };
+}
+
 function routeMaxSpeedKmh(route: RoutePoint[]): number | null {
   let maximum = 0;
   for (let index = 1; index < route.length; index += 1) {

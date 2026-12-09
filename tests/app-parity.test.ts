@@ -11,7 +11,12 @@ import type { RideHistorySummary, RideInterest, RideInvite, RiderConnection, Rid
 import { selectOverviewCoach } from "../lib/overview-coach";
 import { overviewAiInput, readOverviewAiResponse } from "../lib/overview-ai-copy";
 import {
+  buildOverviewActivity,
   overviewRecentRideLimit,
+  selectOverviewClubUpdates,
+  selectOverviewRides,
+  type OverviewClubUpdate,
+  type OverviewRide,
   selectAcceptedConnections,
   selectPendingReceivedInterest,
   selectPendingReceivedInvites
@@ -80,7 +85,7 @@ test("authenticated app strings are complete for exactly seven locales", () => {
   }
 });
 
-test("overview metrics and focused destinations share one authoritative status contract", () => {
+test("overview replies and focused destinations share one authoritative status contract", () => {
   const invite = (overrides: Partial<RideInvite> = {}): RideInvite => ({
     rideId: "synthetic-ride",
     hostId: "synthetic-host",
@@ -158,26 +163,86 @@ test("overview metrics and focused destinations share one authoritative status c
   const requests = projectFile("app/[locale]/app/requests/page.tsx");
   const riders = projectFile("app/[locale]/app/riders/page.tsx");
   const history = projectFile("app/[locale]/app/history/page.tsx");
-  const mappings = [
-    ["selectPendingReceivedInvites", "requests?view=invites"],
-    ["selectPendingReceivedInterest", "requests?view=interest"],
-    ["selectAcceptedConnections", "riders?view=connected"],
-    ["overviewRecentRideLimit", "history?view=recent"]
-  ] as const;
+  const dashboard = projectFile("components/overview-dashboard.tsx");
 
-  assert.equal(overview.match(/className="bike-app-stat"/g)?.length, 4);
-  mappings.forEach(([selector, destination]) => {
-    assert.ok(overview.includes(selector), selector);
-    assert.ok(overview.includes(destination), destination);
-  });
+  assert.ok(overview.includes("selectPendingReceivedInvites"));
+  assert.ok(overview.includes("selectPendingReceivedInterest"));
+  assert.ok(overview.includes("overviewRecentRideLimit"));
+  assert.ok(dashboard.includes("if (!invites && !interest) return null"));
+  assert.ok(dashboard.includes("requests?view=invites"));
+  assert.ok(dashboard.includes("requests?view=interest"));
+  assert.ok(dashboard.includes("riders?view=connected"));
+  assert.ok(dashboard.includes("history?view=recent"));
   assert.ok(requests.includes("invites.filter(isCurrentRideInvite)"));
   assert.ok(requests.includes("interests.filter(isCurrentRideInterest)"));
   assert.ok(requests.includes("requests?view=invites"));
   assert.ok(requests.includes("requests?view=interest"));
   assert.ok(riders.includes("selectAcceptedConnections(connections)"));
   assert.ok(history.includes("overviewRecentRideLimit"));
-  assert.ok(overview.includes('aria-label={metricLabel('));
-  assert.ok(overview.includes('t("overview.viewMetric")'));
+});
+
+test("Overview rolls up the current local week and detects genuine milestones", () => {
+  const now = new Date("2026-03-30T06:00:00Z");
+  const history = [
+    statusRide({ id: "latest", startedAt: "2026-03-29T22:15:00Z", distanceKm: 40, durationMinutes: 122 }),
+    statusRide({ id: "previous", startedAt: "2026-03-29T21:59:59Z", distanceKm: 20, durationMinutes: 63 }),
+    statusRide({ id: "early", startedAt: "2026-03-16T08:00:00Z", distanceKm: 16, durationMinutes: 48 }),
+    statusRide({ id: "outside", startedAt: "2026-03-03T08:00:00Z", distanceKm: 100 }),
+    statusRide({ id: "future", startedAt: "2026-03-30T20:00:00Z", distanceKm: 120 })
+  ];
+  const copenhagen = buildOverviewActivity(history, now, "Europe/Copenhagen");
+  assert.deepEqual(copenhagen.weeks.map(week => [week.distanceKm, week.durationMinutes, week.rideCount]), [
+    [40, 122, 1], [20, 63, 1], [16, 48, 1], [0, 0, 0]
+  ]);
+  assert.equal(copenhagen.streak, 3);
+  assert.equal(copenhagen.longest?.id, "latest");
+  assert.equal(buildOverviewActivity(history.slice(0, 1), now, "Europe/Copenhagen").longest, null);
+  const utc = buildOverviewActivity(history, now, "UTC");
+  assert.equal(utc.weeks[0].rideCount, 0);
+  assert.equal(utc.weeks[1].distanceKm, 60);
+});
+
+test("Overview promotes the next joined or hosted ride and suggests rides with available places", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const sample: OverviewRide = {
+    id: "public", hostId: "friend", hostName: null, type: "EVENT", status: "ACTIVE", visibility: "public",
+    title: "Morgentur", description: null, startTime: "2026-12-12T10:00:00Z", expiresAt: "2026-12-12T13:00:00Z",
+    discipline: "ROAD", pace: null, distanceKm: 30, meetingAddress: null, maxParticipants: 4, participantCount: 2,
+    joined: false, hotspotId: null, createdAt: "2026-12-09T08:00:00Z", clubName: null
+  };
+  const joined = { ...sample, id: "club", clubId: "club-id", clubName: "Test Klub", joined: true, visibility: "private" as const };
+  const result = selectOverviewRides([
+    { ...sample, id: "mine", hostId: "me", startTime: "2026-12-12T11:00:00Z" },
+    joined,
+    { ...sample, id: "full", participantCount: 4 },
+    { ...sample, id: "private", visibility: "private", hostId: "unknown" },
+    { ...sample, id: "closed", clubClosedAt: "2026-12-07T08:00:00Z" },
+    { ...sample, id: "cancelled", status: "CANCELLED" },
+    sample
+  ], [{
+    id: "connection", requesterId: "me", receiverId: "friend", status: "accepted", state: "accepted",
+    createdAt: "", updatedAt: "",
+    counterpart: { id: "friend", displayName: "Sofie", avatarUrl: null, level: null, region: null, about: null }
+  }], "me", now);
+  assert.equal(result.next?.id, "club");
+  assert.deepEqual(result.suggested.map(ride => ride.id), ["public"]);
+  assert.equal(result.connected.find(ride => ride.id === "public")?.hostName, "Sofie");
+  assert.deepEqual(result.clubUpdates.map(update => update.id), ["club"]);
+  assert.equal(selectOverviewCoach({ locale: "da", userId: "me", units: "metric", rides: [joined], history: [], now }).href,
+    "/da/app/clubs/club-id/rides?rideId=club");
+});
+
+test("Overview club news keeps recent posts, gallery photos and scheduled rides in one feed", () => {
+  const post = { kind: "post", clubId: "test", clubName: "Test Klub", text: "Vintertræning" } as const;
+  const posts = Array.from({ length: 5 }, (_, i) => ({
+    ...post, id: `post-${i}`, createdAt: `2026-12-0${i + 2}T12:00:00Z`
+  }));
+  const items: OverviewClubUpdate[] = [
+    ...posts,
+    { ...post, kind: "photo", id: "photo", createdAt: "2026-12-01T10:00:00Z" },
+    { ...post, kind: "ride", id: "ride", createdAt: "2026-11-30T12:00:00Z", startsAt: "2026-12-13T10:00:00Z" }
+  ];
+  assert.deepEqual(selectOverviewClubUpdates(items).map(item => item.id), ["post-4", "post-3", "post-2", "photo", "ride"]);
 });
 
 test("the Overview coach picks a planned ride, a recent long ride, or a create action from actual data", () => {

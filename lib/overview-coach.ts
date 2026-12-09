@@ -1,7 +1,9 @@
-import { formatDateTime, formatDistance, formatNumber } from "./app-format";
+import { formatDistance, formatNumber } from "./app-format";
 import { getAppDictionary } from "./app-i18n";
 import type { RideHistorySummary, RideSummary, UnitSystem } from "./app-model";
 import type { Locale } from "./locales";
+import { clubRideHref } from "./clubs/ride-contract";
+import { isUpcomingOverviewRide } from "./app-overview";
 
 export type CoachSituation = "planned" | "long" | "break" | "ready";
 
@@ -9,6 +11,7 @@ export type OverviewCoachMessage = {
   situation: CoachSituation;
   title: string;
   detail?: string;
+  plannedStart?: string;
   encouragement: string;
   href: string;
   action: string;
@@ -28,17 +31,16 @@ export function selectOverviewCoach({
 }): OverviewCoachMessage {
   const t = getAppDictionary(locale);
   const app = `/${locale}/app`;
-  const planned = rides.find(ride => ride.type === "EVENT" && ride.status === "ACTIVE"
-    && !ride.clubClosedAt && Date.parse(ride.startTime) > now
-    && (!ride.expiresAt || Date.parse(ride.expiresAt) > now)
+  const planned = rides.find(ride => isUpcomingOverviewRide(ride, now)
     && (ride.joined || ride.hostId === userId));
 
   if (planned) return {
     situation: "planned",
     title: t("overview.coach.plannedTitle"),
-    detail: `${planned.title} · ${formatDateTime(locale, planned.startTime)}`,
+    detail: planned.title,
+    plannedStart: planned.startTime,
     encouragement: t("overview.coach.plannedBody"),
-    href: `${app}/rides/${planned.id}`,
+    href: planned.clubId ? clubRideHref(locale, planned.clubId, planned.id) : `${app}/rides/${planned.id}`,
     action: t("overview.coach.plannedAction")
   };
 
