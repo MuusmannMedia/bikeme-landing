@@ -4,7 +4,7 @@ export type Dependencies = { env(name: string): string | undefined; client(url: 
 const object = (x: unknown): Record<string, any> => x && typeof x === "object" && !Array.isArray(x) ? x as Record<string, any> : {};
 const reply = (status: number, value: unknown) => new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 const texts: Record<string, string> = {
- da: "Du har en ny privat besked.", en: "You have a new private message.", de: "Du hast eine neue private Nachricht.",
+ da: "Du har en ny besked", en: "You have a new private message.", de: "Du hast eine neue private Nachricht.",
  es: "Tienes un nuevo mensaje privado.", it: "Hai un nuovo messaggio privato.", fr: "Vous avez un nouveau message privé.", nl: "Je hebt een nieuw privébericht."
 };
 const reactionTexts: Record<string, string> = {
