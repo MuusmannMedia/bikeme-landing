@@ -1,7 +1,5 @@
 import "server-only";
 
-import { createClient } from "@supabase/supabase-js";
-
 import type { Locale } from "./locales";
 import type { CoachSituation } from "./overview-coach";
 import { overviewAiInput, overviewAiText, readOverviewAiResponse } from "./overview-ai-copy";
@@ -17,11 +15,25 @@ export async function overviewAiEncouragement(locale: Locale, situation: CoachSi
   // covers generous margins for token overhead, currency conversion and tax.
   if (Buffer.byteLength(input, "utf8") > 1000) return null;
 
+  const databaseHeaders = new Headers({ apikey: supabaseKey, "content-type": "application/json" });
+  // Legacy service-role keys double as JWTs. Supabase exchanges newer secret keys at the gateway.
+  if (!supabaseKey.startsWith("sb_secret_")) databaseHeaders.set("authorization", `Bearer ${supabaseKey}`);
+
+  const callSupabase = (name: "overview_ai_claim" | "overview_ai_finish", values: Record<string, string>) =>
+    fetch(new URL(`/rest/v1/rpc/${name}`, supabaseUrl), {
+      method: "POST",
+      headers: databaseHeaders,
+      body: JSON.stringify(values),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(1500)
+    });
+
   try {
-    const client = createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: claim, error } = await client.rpc("overview_ai_claim", { p_locale: locale, p_situation: situation })
-      .abortSignal(AbortSignal.timeout(1500));
-    if (error || !claim) return null;
+    const claimResponse = await callSupabase("overview_ai_claim", { p_locale: locale, p_situation: situation });
+    if (!claimResponse.ok) return null;
+    const claim = await claimResponse.json() as { claimId?: unknown; body?: unknown } | null;
+    if (!claim) return null;
     if (typeof claim.claimId !== "string") return overviewAiText(claim.body);
 
     const response = await fetch("https://api.openai.com/v1/responses", {
@@ -42,9 +54,8 @@ export async function overviewAiEncouragement(locale: Locale, situation: CoachSi
     const text = readOverviewAiResponse(await response.json());
     if (!text) return null;
 
-    const { error: saveError } = await client.rpc("overview_ai_finish", { p_claim_id: claim.claimId, p_body: text })
-      .abortSignal(AbortSignal.timeout(1500));
-    return saveError ? null : text;
+    const saved = await callSupabase("overview_ai_finish", { p_claim_id: claim.claimId, p_body: text });
+    return saved.ok ? text : null;
   } catch {
     return null;
   }
