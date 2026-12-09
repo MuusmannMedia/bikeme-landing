@@ -69,7 +69,6 @@
 .bike-layout-grid > * { min-width: 0; }
 .bike-app-grid > .bike-app-panel,
 .bike-app-visit-management-grid > .bike-app-panel { align-self: stretch; }
-.bike-app-overview-grid > .bike-app-panel { align-self: start; }
 /* Taller neighbours create air within a card; forms/actions remain natural. */
 .bike-app-visit-management-grid > .bike-app-panel > form { display: flex; flex: 1; flex-direction: column; }
 .bike-app-visit-management-grid > .bike-app-panel > form > .bike-app-actions:last-child { margin-top: auto; padding-top: var(--space-field); }

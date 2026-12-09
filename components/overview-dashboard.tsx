@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AppPanel } from "@/components/app-ui";
 import { OverviewEncouragement } from "@/components/overview-coach";
 import { OverviewDate } from "@/components/overview-date";
-import { RoutePreview } from "@/components/route-preview";
+import { SavedRouteMap } from "@/components/saved-route-map";
 import { formatDistance, formatNumber } from "@/lib/app-format";
 import { getAppDictionary } from "@/lib/app-i18n";
 import type { RideHistorySummary, RoutePoint, UnitSystem } from "@/lib/app-model";
@@ -27,7 +27,7 @@ export function OverviewReplies({ locale, invites, interest }: { locale: Locale;
   ];
   return (
     <section className="bike-app-overview-replies" aria-labelledby="overview-replies">
-      <h2 id="overview-replies">{t("overview.needsReply")}</h2>
+      <h3 id="overview-replies">{t("overview.needsReply")}</h3>
       <ul>
         {links.filter(link => link.count > 0).map(link => (
           <li key={link.href}><Link className="bike-app-button bike-app-button-secondary" href={link.href}>
@@ -63,10 +63,11 @@ function UpcomingRideList({ rides, locale, units }: { rides: OverviewRide[]; loc
   );
 }
 
-export function OverviewNextRide({ ride, meeting, suggestions, locale, units, failed }: {
+export function OverviewNextRide({ ride, meeting, suggestions, connected, locale, units, failed }: {
   ride: OverviewRide | null;
   meeting: string | null;
   suggestions: OverviewRide[];
+  connected: OverviewRide[];
   locale: Locale;
   units: UnitSystem;
   failed: boolean;
@@ -97,6 +98,15 @@ export function OverviewNextRide({ ride, meeting, suggestions, locale, units, fa
           <UpcomingRideList rides={suggestions} locale={locale} units={units} />
         </>
       ) : <p className="bike-app-muted">{t(failed ? unavailable : "overview.noPlannedRide")}</p>}
+      <section className="bike-app-overview-connected">
+        {connected.length ? (
+          <>
+            <h3>{t("overview.connectedRides")}</h3>
+            <UpcomingRideList rides={connected.slice(0, 2)} locale={locale} units={units} />
+          </>
+        ) : null}
+        <Link href={`/${locale}/app/riders?view=connected`}>{t("overview.connections")}</Link>
+      </section>
     </AppPanel>
   );
 }
@@ -148,7 +158,7 @@ export function OverviewClubNews({ updates, hasClubs, failed, locale }: {
 }
 
 export function OverviewLatestRide({ ride, points, insight, locale, units }: {
-  ride: RideHistorySummary;
+  ride: RideHistorySummary | null;
   points: RoutePoint[];
   insight: OverviewCoachMessage | null;
   locale: Locale;
@@ -156,37 +166,33 @@ export function OverviewLatestRide({ ride, points, insight, locale, units }: {
 }) {
   const t = getAppDictionary(locale);
   const app = `/${locale}/app`;
-  const href = `${app}/history/${ride.id}`;
   return (
     <AppPanel title={t("overview.latestRide")} className="bike-app-overview-latest"
       action={<Link href={`${app}/history?view=recent`}>{t("history.title")}</Link>}>
-      <div className="bike-app-overview-feature">
-        {points.length > 1 ? <RoutePreview points={points} label={t("rides.route")} /> : null}
-        <div className="bike-app-overview-meta"><OverviewDate locale={locale} value={ride.startedAt} /></div>
-        <h3>{ride.title}</h3>
-        <dl className="bike-app-overview-stats">
-          <div><dt>{t("rides.distance")}</dt><dd>{formatDistance(locale, ride.distanceKm, units)}</dd></div>
-          <div><dt>{t("history.duration")}</dt><dd>{ride.durationMinutes != null ? formatStatusDurationCompact(locale, ride.durationMinutes) : "—"}</dd></div>
-        </dl>
-        {insight ? <div className="bike-app-overview-insight">
-          <h4>{insight.title}</h4>
-          <p>{insight.detail}</p>
-          <OverviewEncouragement message={insight} locale={locale} />
-        </div> : null}
-        <Link className="bike-app-button bike-app-button-secondary" href={href}>{t("overview.coach.longAction")}</Link>
-      </div>
-    </AppPanel>
-  );
-}
-
-export function OverviewConnectedRides({ rides, locale, units, failed }: { rides: OverviewRide[]; locale: Locale; units: UnitSystem; failed: boolean }) {
-  const t = getAppDictionary(locale);
-  return (
-    <AppPanel title={t("overview.connectedRides")} action={
-      <Link href={`/${locale}/app/riders?view=connected`}>{t("overview.connections")}</Link>
-    }>
-      {rides.length > 0 ? <UpcomingRideList rides={rides} locale={locale} units={units} />
-        : <p className="bike-app-muted">{t(failed ? unavailable : "overview.noConnectedRides")}</p>}
+      {ride ? (
+        <div className="bike-app-overview-feature">
+          <div className="bike-app-overview-meta"><OverviewDate locale={locale} value={ride.startedAt} /></div>
+          <h3>{ride.title}</h3>
+          {points.length > 1 ? <SavedRouteMap points={points} locale={locale} /> : null}
+          <dl className="bike-app-overview-stats">
+            <div><dt>{t("rides.distance")}</dt><dd>{formatDistance(locale, ride.distanceKm, units)}</dd></div>
+            <div>
+              <dt>{t("history.duration")}</dt>
+              <dd>{ride.durationMinutes != null ? formatStatusDurationCompact(locale, ride.durationMinutes) : "—"}</dd>
+            </div>
+          </dl>
+          {insight ? (
+            <div className="bike-app-overview-insight">
+              <h4>{insight.title}</h4>
+              <p>{insight.detail}</p>
+              <OverviewEncouragement message={insight} locale={locale} />
+            </div>
+          ) : null}
+          <Link className="bike-app-button bike-app-button-secondary" href={`${app}/history/${ride.id}`}>
+            {t("overview.coach.longAction")}
+          </Link>
+        </div>
+      ) : <p className="bike-app-muted">{t("overview.noLatestRide")}</p>}
     </AppPanel>
   );
 }

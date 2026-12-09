@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { AppNotice, AppPageHeader, AppPanel } from "@/components/app-ui";
 import { OverviewActivity } from "@/components/overview-activity";
 import { OverviewCoach } from "@/components/overview-coach";
+import { OverviewMessages } from "@/components/overview-messages";
 import {
-  OverviewClubNews, OverviewConnectedRides, OverviewLatestRide, OverviewNextRide, OverviewReplies
+  OverviewClubNews, OverviewLatestRide, OverviewNextRide, OverviewReplies
 } from "@/components/overview-dashboard";
 import { listConnections, listRideHistory, listRideInterest, listRideInvites, loadRideHistoryDetail, loadViewer } from "@/lib/app-data";
 import { trimRouteForPrivacy } from "@/lib/app-format";
@@ -76,20 +77,20 @@ export default async function ProtectedPage({ params, searchParams }: ProtectedP
     <>
       <AppPageHeader title={t("overview.title")} intro={t("overview.intro")} />
       <AppNotice locale={locale} code={notice ?? (replyDataFailed || recent.status === "rejected" ? "data" : null)} />
-      <OverviewCoach locale={locale} message={coach} />
-      <OverviewReplies locale={locale} invites={pendingInvites.length} interest={pendingInterest.length} />
-      <div className="bike-app-grid bike-app-overview-grid" data-columns="2">
+      <div className="bike-app-overview-grid">
+        <OverviewCoach locale={locale} message={coach}>
+          <OverviewReplies locale={locale} invites={pendingInvites.length} interest={pendingInterest.length} />
+        </OverviewCoach>
         {activity.status === "fulfilled"
           ? <OverviewActivity rides={activity.value} now={now.toISOString()} locale={locale} units={units} />
           : <AppPanel title={t("overview.week")}><p className="bike-app-muted">{t("overview.sectionUnavailable")}</p></AppPanel>}
-        <OverviewNextRide ride={next} meeting={meeting} suggestions={suggested} locale={locale} units={units}
+        <OverviewNextRide ride={next} meeting={meeting} suggestions={suggested} connected={connected} locale={locale} units={units}
           failed={rides.status === "rejected"} />
         <OverviewClubNews updates={updates} hasClubs={clubs.status === "fulfilled" && clubs.value.count > 0}
           failed={clubLoadFailed || rides.status === "rejected"} locale={locale} />
-        {latest ? <OverviewLatestRide ride={latest} points={latestPoints} locale={locale} units={units}
-          insight={activityInsight?.situation === "long" ? activityInsight : null} /> : null}
-        <OverviewConnectedRides rides={connected} locale={locale} units={units}
-          failed={rides.status === "rejected" || connections.status === "rejected"} />
+        <OverviewLatestRide ride={latest ?? null} points={latestPoints} locale={locale} units={units}
+          insight={activityInsight?.situation === "long" ? activityInsight : null} />
+        <OverviewMessages locale={locale} userId={userId} />
       </div>
     </>
   );

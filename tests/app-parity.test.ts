@@ -1073,9 +1073,12 @@ test("ride detail map uses the privacy-trimmed route with an accessible SVG fall
   const styles = projectFile("app/globals.css");
 
   assert.ok(detail.includes("const displayRoute = trimRouteForPrivacy"));
-  assert.ok(detail.includes("<RouteMap"));
+  assert.ok(detail.includes("<SavedRouteMap"));
+  assert.ok(projectFile("components/overview-dashboard.tsx").includes("<SavedRouteMap points={points}"));
+  const savedRoute = projectFile("components/saved-route-map.tsx");
+  assert.ok(savedRoute.includes("<RouteMap"));
   assert.ok(detail.includes("points={displayRoute}"));
-  assert.ok(detail.includes("fallback={<RoutePreview points={displayRoute}"));
+  assert.ok(savedRoute.includes("fallback={<RoutePreview points={points}"));
   assert.equal(detail.includes("<RouteMap points={ride.route}"), false);
   assert.ok(routeMap.includes("void loadMapLibre()"));
   const mapLoader = projectFile("components/maplibre-client.ts");

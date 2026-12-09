@@ -4,8 +4,7 @@ import { notFound } from "next/navigation";
 import { deleteRideHistoryAction } from "@/app/[locale]/app/actions";
 import { AppEmpty, AppNotice, AppPageHeader, AppPanel, ProGate } from "@/components/app-ui";
 import { DeleteHistoryRide } from "@/components/delete-history-ride";
-import { RouteMap } from "@/components/route-map";
-import { RoutePreview } from "@/components/route-preview";
+import { SavedRouteMap } from "@/components/saved-route-map";
 import { loadRideHistoryDetail, loadViewer } from "@/lib/app-data";
 import { formatDateTime, formatDistance, formatDuration, formatElevation, formatNumber, formatSpeed, trimRouteForPrivacy } from "@/lib/app-format";
 import { getAppDictionary } from "@/lib/app-i18n";
@@ -64,19 +63,7 @@ export default async function HistoryDetailPage({ params, searchParams }: { para
         </AppPanel>
         <AppPanel title={t("rides.route")}>
           {displayRoute.length >= 2 ? (
-            <RouteMap
-              points={displayRoute}
-              label={t("rides.route")}
-              fullscreenTitle={t("rides.route")}
-              openFullscreenLabel={t("history.routeOpenFullscreen")}
-              closeFullscreenLabel={t("common.close")}
-              startLabel={t("history.routeStart")}
-              finishLabel={t("history.routeFinish")}
-              zoomInLabel={t("history.routeZoomIn")}
-              zoomOutLabel={t("history.routeZoomOut")}
-              attributionLabel={t("history.routeAttribution")}
-              fallback={<RoutePreview points={displayRoute} label={t("rides.route")} />}
-            />
+            <SavedRouteMap points={displayRoute} locale={locale} />
           ) : <AppEmpty>{t("history.noRoute")}</AppEmpty>}
         </AppPanel>
       </div>

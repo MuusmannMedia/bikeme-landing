@@ -3,7 +3,7 @@ import {subscribeOwnSignals} from '@/lib/realtime/own-signals';
 import {AccessContinuity,useAccessContinuity} from '../clubs/access-continuity';
 import {useEffect,useMemo,useSyncExternalStore} from 'react';
 import {flushSync} from 'react-dom';
-import {createMessagesStore} from '@/lib/messages/store';
+import {createMessagesStore,type State} from '@/lib/messages/store';
 import {ContentError,responseContentError} from '@/lib/clubs/content-contract';
 import {createClient} from '@/lib/supabase/client';
 import {CLUB_AUTH_EVENT,clubAuthPhase} from '@/lib/clubs/auth-events';
@@ -13,11 +13,28 @@ import {dmText} from '@/lib/messages/i18n';
 import {ConversationBlock} from './conversation-block';
 import {FloatingMessageWindow} from './floating-message-window';
 import {MessagePopoverList} from './message-popover-list';
+import {OverviewConversationList} from './overview-conversation-list';
+import {useUnread} from '../messaging/unread-provider';
+import {getAppText} from '@/lib/app-i18n';
+import {chatText} from '@/lib/clubs/chat-i18n';
 
 type MessagesView =
  | {kind:'popover';peer:string|null;clearPeer:()=>void;openConversation:(id:string)=>void}
+ | {kind:'overview';openConversation:(id:string)=>void}
  | {kind:'floating';conversationId:string;initialMessage?:string;minimized:boolean;close:()=>void;toggle:()=>void};
 
+function OverviewInbox({state,locale,openConversation,retry}:{state:State;locale:Locale;openConversation:(id:string)=>void;retry:()=>void}){
+ const {data:unread}=useUnread();
+ if(state.status==='ready'&&state.data)return <OverviewConversationList rows={state.data.rows}
+  unread={unread.conversations} locale={locale} openConversation={openConversation}/>;
+ if(state.status==='error')return <>
+  <p className="bike-app-muted" role="status">{getAppText(locale,'overview.sectionUnavailable')}</p>
+  <button type="button" className="bike-app-button bike-app-button-secondary bike-app-button-small" onClick={retry}>
+   {getAppText(locale,'common.retry')}
+  </button>
+ </>;
+ return <p className="bike-app-muted" role="status">{chatText(locale,'loading')}</p>;
+}
 export function MessagesBoundary({userId,locale,view}:{userId:string;locale:Locale;view:MessagesView}){
  const conversationId=view.kind==='floating'?view.conversationId:null;
  const peer=view.kind==='popover'?view.peer:null;
@@ -62,7 +79,9 @@ export function MessagesBoundary({userId,locale,view}:{userId:string;locale:Loca
   {view.kind==='popover'
    ? <MessagePopoverList actor={userId} locale={locale} state={state} store={store} peer={view.peer}
       clearPeer={view.clearPeer} openConversation={view.openConversation}/>
-   : <MessagesWorkspace checking={continuity.checking||continuity.concealed}
+   : view.kind==='overview'
+    ? <OverviewInbox state={state} locale={locale} openConversation={view.openConversation} retry={()=>void store.sync(true)}/>
+    : <MessagesWorkspace checking={continuity.checking||continuity.concealed}
       store={store} state={state} locale={locale} userId={userId} conversationId={view.conversationId} minimized={view.minimized}/>}
  </AccessContinuity>;
  if(view.kind!=='floating')return content;

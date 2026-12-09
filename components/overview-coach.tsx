@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 
 import { OverviewDate } from "@/components/overview-date";
@@ -22,7 +22,11 @@ export function OverviewEncouragement({ locale, message }: { locale: Locale; mes
   );
 }
 
-export function OverviewCoach({ locale, message }: { locale: Locale; message: OverviewCoachMessage }) {
+export function OverviewCoach({ locale, message, children }: {
+  locale: Locale;
+  message: OverviewCoachMessage;
+  children?: ReactNode;
+}) {
   return (
     <section className="bike-app-panel bike-app-overview-coach" aria-labelledby="overview-coach-title">
       <div className="bike-app-overview-coach-copy">
@@ -36,6 +40,7 @@ export function OverviewCoach({ locale, message }: { locale: Locale; message: Ov
         {message.situation === "break" || message.situation === "ready" ? <span aria-hidden="true">+</span> : null}
         {message.action}
       </Link>
+      {children}
     </section>
   );
 }
