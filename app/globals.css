@@ -479,6 +479,25 @@ a {
 .bike-app-button-danger { border-color: rgba(244,114,114,.4); background: rgba(127,29,29,.24); color: #fecaca; }
 .bike-app-button-small { min-height: 44px; padding-inline: 13px; font-size: 13px; }
 .bike-app-button[disabled] { cursor: not-allowed; opacity: .55; }
+.bike-app-panel.bike-app-overview-coach {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-flow, 16px);
+  margin-bottom: var(--space-section, 24px);
+  border-color: color-mix(in srgb, var(--brand-purple) 58%, var(--app-border));
+  background: linear-gradient(110deg, rgb(var(--brand-purple-rgb) / .24), transparent 68%), #101827;
+}
+.bike-app-overview-coach-copy { min-width: 0; }
+.bike-app-overview-coach-copy h2 { margin: 0 0 8px; font-size: clamp(1.25rem, 2.5vw, 1.75rem); font-weight: 750; line-height: 1.25; }
+.bike-app-overview-coach-copy p { margin: 0; color: var(--app-muted); line-height: 1.55; overflow-wrap: anywhere; }
+.bike-app-overview-coach-copy .bike-app-overview-coach-detail { color: var(--app-text); font-weight: 650; margin-bottom: 4px; }
+.bike-app-panel.bike-app-overview-coach > .bike-app-overview-coach-action { align-self: center; gap: 8px; min-height: 52px; min-width: 150px; padding-inline: 22px; font-size: 15px; }
+.bike-app-overview-coach-action span { font-size: 1.25em; line-height: 1; }
+@media (max-width: 600px) {
+  .bike-app-panel.bike-app-overview-coach { grid-template-columns: minmax(0, 1fr); }
+  .bike-app-overview-coach .bike-app-overview-coach-action { width: 100%; }
+}
 .bike-app-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .bike-app-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .bike-app-list-item { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; border: 1px solid rgba(148,163,194,.15); border-radius: 12px; background: #0a1222; padding: 15px; }

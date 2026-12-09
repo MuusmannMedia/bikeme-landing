@@ -7,7 +7,9 @@ import { createViewerAccess, hasProAccess } from "../lib/app-access";
 import { isCurrentRideInterest, rideInviteUnavailable } from "../lib/ride-requests";
 import { trimRouteForPrivacy } from "../lib/app-format";
 import { appTranslationKeys, appTranslationLocales, getAppTranslationRow } from "../lib/app-i18n";
-import type { RideHistorySummary, RideInterest, RideInvite, RiderConnection, StatusHistoryRide } from "../lib/app-model";
+import type { RideHistorySummary, RideInterest, RideInvite, RiderConnection, RideSummary, StatusHistoryRide } from "../lib/app-model";
+import { selectOverviewCoach } from "../lib/overview-coach";
+import { overviewAiInput, readOverviewAiResponse } from "../lib/overview-ai-copy";
 import {
   overviewRecentRideLimit,
   selectAcceptedConnections,
@@ -176,6 +178,51 @@ test("overview metrics and focused destinations share one authoritative status c
   assert.ok(history.includes("overviewRecentRideLimit"));
   assert.ok(overview.includes('aria-label={metricLabel('));
   assert.ok(overview.includes('t("overview.viewMetric")'));
+});
+
+test("the Overview coach picks a planned ride, a recent long ride, or a create action from actual data", () => {
+  const now = Date.parse("2026-12-09T12:00:00Z");
+  const ride: RideSummary = {
+    id: "next", hostId: "other", hostName: null, type: "EVENT", status: "ACTIVE", visibility: "private",
+    title: "Morgentur", description: null, startTime: "2026-12-12T10:00:00Z", expiresAt: "2026-12-12T13:00:00Z",
+    discipline: "ROAD", pace: null, distanceKm: 30, meetingAddress: null, maxParticipants: null,
+    participantCount: 2, joined: true, hotspotId: null
+  };
+  const latest = statusRide({ id: "latest", startedAt: "2026-12-08T12:00:00Z", distanceKm: 68 });
+  const history = [latest, statusRide({ distanceKm: 38 }), statusRide({ distanceKm: 40 }), statusRide({ distanceKm: 42 })];
+  const input = { locale: "da", userId: "owner", rides: [ride], history, units: "metric", now } as const;
+  assert.equal(selectOverviewCoach(input).href, "/da/app/rides/next");
+  const longRide = selectOverviewCoach({ ...input, rides: [{ ...ride, joined: false }] });
+  assert.equal(longRide.href, "/da/app/history/latest");
+  assert.equal(longRide.detail, "Din seneste tur var på 68 km. Dine foregående ture har typisk ligget omkring 40 km.");
+
+  const afterBreak = selectOverviewCoach({
+    ...input, rides: [{ ...ride, status: "CANCELLED" }],
+    history: [{ ...latest, startedAt: "2026-11-29T12:00:00Z" }]
+  });
+  assert.equal(afterBreak.detail, "Det er 10 dage siden din seneste registrerede tur.");
+  assert.equal(afterBreak.href, "/da/app/rides/new");
+  const noHistory = selectOverviewCoach({ ...input, rides: [], history: [] });
+  assert.equal(noHistory.situation, "ready");
+  assert.equal(noHistory.detail, undefined);
+  assert.equal(selectOverviewCoach({ ...input, rides: [], history: [latest] }).situation, "ready");
+});
+
+test("Overview AI sends a bounded situation prompt and accepts only complete plain-text encouragement", () => {
+  for (const locale of locales) {
+    for (const situation of ["planned", "long", "break", "ready"] as const) {
+      assert.ok(Buffer.byteLength(overviewAiInput(locale, situation)) < 1000);
+    }
+  }
+  const answer = (text: string, status = "completed") => ({
+    status, output: [{ type: "message", content: [{ type: "output_text", text }] }]
+  });
+  assert.equal(readOverviewAiResponse(answer("  En rolig tur er også en god tur.  ")), "En rolig tur er også en god tur.");
+  assert.equal(readOverviewAiResponse(answer("Du kørte 68 km.")), null);
+  assert.equal(readOverviewAiResponse(answer("Besøg www.eksempel.dk")), null);
+  assert.equal(readOverviewAiResponse(answer("Første linje\nAnden linje")), null);
+  assert.equal(readOverviewAiResponse(answer("Klar til en tur?", "incomplete")), null);
+  assert.equal(readOverviewAiResponse({ status: "completed", output: [{ type: "message", content: [{ type: "refusal" }] }] }), null);
 });
 
 test("ride invitations use actual ride status, event start and ping expiry", () => {

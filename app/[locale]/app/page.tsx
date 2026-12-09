@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AppEmpty, AppNotice, AppPageHeader, AppPanel } from "@/components/app-ui";
+import { OverviewCoach } from "@/components/overview-coach";
 import { RideCard } from "@/components/ride-card";
 import { listAuthorizedRides, listConnections, listRideHistory, listRideInterest, listRideInvites, loadViewer } from "@/lib/app-data";
 import { formatDate, formatDistance } from "@/lib/app-format";
@@ -13,6 +14,7 @@ import {
   selectPendingReceivedInvites
 } from "@/lib/app-overview";
 import { isLocale } from "@/lib/locales";
+import { selectOverviewCoach } from "@/lib/overview-coach";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,7 @@ export default async function ProtectedPage({ params, searchParams }: ProtectedP
   const interest = interestResult.status === "fulfilled" ? interestResult.value : [];
   const history = historyResult.status === "fulfilled" ? historyResult.value : [];
   const nextRide = rides[0] ?? null;
+  const coach = selectOverviewCoach({ locale, userId: viewer.userId, rides, history, units: viewer.profile.unitSystem });
   const pendingInvites = selectPendingReceivedInvites(invites);
   const pendingInterest = selectPendingReceivedInterest(interest);
   const acceptedConnections = selectAcceptedConnections(connections);
@@ -60,6 +63,7 @@ export default async function ProtectedPage({ params, searchParams }: ProtectedP
     <>
       <AppPageHeader eyebrow={t("shell.eyebrow")} title={t("overview.title")} intro={t("overview.intro")} />
       <AppNotice locale={locale} code={hasLoadError ? "data" : notice} />
+      <OverviewCoach locale={locale} message={coach} />
       <div className="bike-app-grid" data-columns="4">
         <Link aria-label={metricLabel(t("overview.invitations"), pendingInvites.length)} className="bike-app-stat" href={invitationsHref}><span>{t("overview.invitations")}</span><strong>{pendingInvites.length}</strong></Link>
         <Link aria-label={metricLabel(t("overview.interest"), pendingInterest.length)} className="bike-app-stat" href={interestHref}><span>{t("overview.interest")}</span><strong>{pendingInterest.length}</strong></Link>

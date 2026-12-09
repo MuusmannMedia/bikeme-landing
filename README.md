@@ -52,6 +52,12 @@ npm run build
 - URLs are localized with a locale prefix (`/en`, `/da`, etc.).
 - Language switcher is in the header.
 
+## Overview encouragement
+
+The Overview card uses the viewer’s existing ride data and works without OpenAI. To enable generated copy, apply migration `0110_overview_ai.sql` and set `BIKE_ME_OVERVIEW_AI_ENABLED=true`, `OPENAI_API_KEY` and `BIKE_ME_OVERVIEW_AI_SUPABASE_SERVICE_ROLE_KEY` in the server environment. Use a dedicated API project key so other OpenAI usage stays separate from the Overview budget.
+
+The database reserves 5 øre before each GPT-6 Luna request, including requests that time out. The ledger admits up to 300 kr. per Copenhagen calendar month. The reservation deliberately exceeds the published Standard cost of the fixed short prompt and the capped reply, with headroom for currency conversion and tax. Each language and situation shares at most one generated sentence per day. Personal ride data is formatted locally and never included in the prompt.
+
 ## Where To Edit Things
 
 - CTA and footer URLs/placeholders: [`lib/site-config.ts`](lib/site-config.ts)
