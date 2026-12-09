@@ -623,38 +623,38 @@ a {
 .bike-app-section-gap { margin-top: 20px; }
 .bike-app-overview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-layout, 18px); }
 .bike-app-overview-grid > .bike-app-panel {
+  --overview-panel-glow: #4e4394;
+  --overview-panel-base: #1b2041;
   min-width: 0;
   overflow-wrap: anywhere;
-  background: linear-gradient(var(--overview-panel-angle, 145deg),
-    var(--overview-panel-light, #243149), var(--overview-panel-middle, #182338) 46%, #101827);
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--overview-panel-glow) 56%, transparent), transparent 76%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--overview-panel-glow) 30%, transparent), transparent 72%),
+    linear-gradient(155deg, var(--overview-panel-base), #101827 90%);
 }
-.bike-app-overview-coach {
-  --overview-panel-angle: 135deg;
-  --overview-panel-light: #392653;
-  --overview-panel-middle: #251e3b;
+.bike-app-overview-grid > .bike-app-overview-coach {
+  --overview-panel-glow: #673398;
+  --overview-panel-base: #2b1c48;
 }
-.bike-app-overview-activity {
-  --overview-panel-light: #2a3961;
-  --overview-panel-middle: #1c2845;
+.bike-app-overview-grid > .bike-app-overview-activity {
+  --overview-panel-glow: #4e4394;
+  --overview-panel-base: #1c2450;
 }
-.bike-app-overview-next {
-  --overview-panel-angle: 155deg;
-  --overview-panel-light: #21404c;
-  --overview-panel-middle: #162d3a;
+.bike-app-overview-grid > .bike-app-overview-next {
+  --overview-panel-glow: #1e617a;
+  --overview-panel-base: #113342;
 }
-.bike-app-overview-club-news {
-  --overview-panel-angle: 155deg;
-  --overview-panel-light: #28443e;
-  --overview-panel-middle: #192f30;
+.bike-app-overview-grid > .bike-app-overview-club-news {
+  --overview-panel-glow: #7f4367;
+  --overview-panel-base: #34203a;
 }
-.bike-app-overview-latest {
-  --overview-panel-light: #43342e;
-  --overview-panel-middle: #2a242d;
+.bike-app-overview-grid > .bike-app-overview-latest {
+  --overview-panel-glow: #98613f;
+  --overview-panel-base: #342830;
 }
-.bike-app-overview-messages {
-  --overview-panel-angle: 135deg;
-  --overview-panel-light: #412e48;
-  --overview-panel-middle: #2a213a;
+.bike-app-overview-grid > .bike-app-overview-messages {
+  --overview-panel-glow: #646d82;
+  --overview-panel-base: #232938;
 }
 @media (max-width: 1080px) {
   .bike-app-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -664,7 +664,7 @@ a {
 }
 .bike-app-overview-grid .bike-app-panel-header { flex-wrap: wrap; gap: 2px 14px; }
 .bike-app-overview-grid .bike-app-panel-header h2 { flex: 1 1 10rem; font-weight: 720; font-size: clamp(1.05rem, 2vw, 1.25rem); }
-.bike-app-overview-grid .bike-app-panel-header > a { color: var(--brand-purple-light); font-size: .875rem; font-weight: 650; }
+.bike-app-overview-grid .bike-app-panel-header > a { color: color-mix(in srgb, var(--brand-purple-light) 72%, var(--app-text)); font-size: .875rem; font-weight: 650; }
 .bike-app-overview-grid .bike-app-panel-header > a:hover { text-decoration: underline; }
 .bike-app-overview-grid .bike-app-muted { margin: 0; line-height: 1.55; }
 .bike-app-overview-stats { display: flex; flex-wrap: wrap; gap: 12px clamp(14px, 3vw, 30px); margin: 0; }
