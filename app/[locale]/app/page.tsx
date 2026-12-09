@@ -83,7 +83,7 @@ export default async function ProtectedPage({ params, searchParams }: ProtectedP
         </OverviewCoach>
         {activity.status === "fulfilled"
           ? <OverviewActivity rides={activity.value} now={now.toISOString()} locale={locale} units={units} />
-          : <AppPanel title={t("overview.week")}><p className="bike-app-muted">{t("overview.sectionUnavailable")}</p></AppPanel>}
+          : <AppPanel title={t("overview.week")} className="bike-app-overview-activity"><p className="bike-app-muted">{t("overview.sectionUnavailable")}</p></AppPanel>}
         <OverviewNextRide ride={next} meeting={meeting} suggestions={suggested} connected={connected} locale={locale} units={units}
           failed={rides.status === "rejected"} />
         <OverviewClubNews updates={updates} hasClubs={clubs.status === "fulfilled" && clubs.value.count > 0}

@@ -123,7 +123,7 @@ export function OverviewClubNews({ updates, hasClubs, failed, locale }: {
   const clubHref = hasContent ? `${app}/clubs/mine` : `${app}/clubs/all`;
   const labels = { post: t("overview.clubPost"), photo: t("overview.clubPhoto"), ride: t("overview.clubRide") };
   return (
-    <AppPanel title={t("overview.clubNews")} action={
+    <AppPanel title={t("overview.clubNews")} className="bike-app-overview-club-news" action={
       <Link href={clubHref}>{t(hasContent ? "clubs.mine" : "overview.browseClubs")}</Link>
     }>
       {updates.length > 0 ? (
