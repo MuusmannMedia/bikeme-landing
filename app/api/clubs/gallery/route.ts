@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { validateContent, validateReportDetail } from "@/lib/clubs/content-contract";
-import { GalleryError, galleryLimits, parseGalleryViewSize, type GalleryPhoto, type GalleryDiscussion, type GalleryErrorCode } from "@/lib/clubs/gallery-contract";
+import {
+  GalleryError, galleryLimits, parseGalleryViewSize,
+  type GalleryPhoto, type GalleryDiscussion, type GalleryErrorCode, type GalleryReviewPhoto, type GallerySubmission,
+} from "@/lib/clubs/gallery-contract";
 import { fitGalleryPhotoForView } from "@/lib/clubs/gallery-normalize";
 import { galleryBody, galleryRpc, saveGalleryUpload } from "@/lib/clubs/gallery-server";
 import { isClubRequestOrigin } from "@/lib/clubs/request-origin";
@@ -42,6 +45,15 @@ function cursor(query: URLSearchParams) {
   return { p_before_time: time, p_before_id: id };
 }
 
+function reviewTarget(clubId: string, id: string, kind: unknown, postId: unknown) {
+  if (!isClubId(id)) throw new GalleryError("invalid");
+  if (kind === "gallery" && postId === null) return { p_club: clubId, p_photo: id, p_kind: kind, p_post: null };
+  if ((kind === "post_attachment" || kind === "post_image") && typeof postId === "string" && isClubId(postId)) {
+    return { p_club: clubId, p_photo: id, p_kind: kind, p_post: postId };
+  }
+  throw new GalleryError("invalid");
+}
+
 export async function GET(request: NextRequest) {
   const start = performance.now();
   try {
@@ -50,6 +62,20 @@ export async function GET(request: NextRequest) {
     const query = request.nextUrl.searchParams;
     const id = query.get("id");
     const variant = query.get("variant");
+    const reviewPage = variant === "review-queue" || variant === "my-submissions";
+    if ((reviewPage || variant === "review-image") && request.headers.get("x-gallery-actor") !== userId) {
+      throw new GalleryError("auth");
+    }
+    if (reviewPage) {
+      if (id) throw new GalleryError("invalid");
+      const { items } = await galleryRpc<{ items: (GalleryReviewPhoto | GallerySubmission)[] }>(
+        client, variant === "review-queue" ? "club_gallery_review_queue" : "club_gallery_my_submissions_page",
+        { p_club: clubId, ...cursor(query) },
+      );
+      const photos = items.slice(0, galleryLimits.page);
+      const tail = photos.at(-1);
+      return json({ userId, photos, next: tail && items.length > photos.length ? { time: tail.createdAt, id: tail.id } : null });
+    }
     if (variant === "discussion") {
       if (!id || !isClubId(id)) throw new GalleryError("invalid");
       const { liked, likeCount, comments: rows } = await galleryRpc<Omit<GalleryDiscussion, "next">>(
@@ -61,16 +87,25 @@ export async function GET(request: NextRequest) {
       return json({ userId, liked, likeCount, comments, next });
     }
     if (id || variant) {
-      if (!id || !isClubId(id) || !["thumbnail", "full", "evidence"].includes(variant ?? "")) throw new GalleryError("invalid");
+      if (!id || !isClubId(id) || !["thumbnail", "full", "evidence", "review-image"].includes(variant ?? "")) throw new GalleryError("invalid");
       const expectedActor = request.headers.get("x-gallery-actor");
       if (expectedActor !== null && expectedActor !== userId) throw new GalleryError("auth");
       const view = query.get("view");
       if (view !== null && variant !== "full") throw new GalleryError("invalid");
       const size = view === null ? null : parseGalleryViewSize(view);
       const rpcAt = performance.now();
-      const encoded = variant === "evidence"
-        ? await galleryRpc<string>(client, "club_gallery_evidence", { p_club: clubId, p_report: id })
-        : await galleryRpc<string>(client, "club_gallery_image", { p_club: clubId, p_photo: id, p_thumbnail: variant === "thumbnail" });
+      let encoded: string;
+      if (variant === "review-image") {
+        encoded = await galleryRpc<string>(client, "club_gallery_review_image", {
+          ...reviewTarget(clubId, id, query.get("kind"), query.get("postId")), p_thumbnail: false,
+        });
+      } else if (variant === "evidence") {
+        encoded = await galleryRpc<string>(client, "club_gallery_evidence", { p_club: clubId, p_report: id });
+      } else {
+        encoded = await galleryRpc<string>(client, "club_gallery_image", {
+          p_club: clubId, p_photo: id, p_thumbnail: variant === "thumbnail",
+        });
+      }
       if (!encoded) throw new GalleryError("unavailable");
       const rpcMs = performance.now() - rpcAt;
       const imageAt = performance.now();
@@ -123,7 +158,12 @@ export async function POST(request: NextRequest) {
       const command = await new Response(body).json().catch(() => null);
       if (!command || typeof command.id !== "string" || !isClubId(command.id)) throw new GalleryError("invalid");
       const target = { p_club: clubId, p_photo: command.id };
-      if (command.type === "remove") await galleryRpc(client, "club_gallery_remove", target);
+      if (command.type === "review") {
+        if (command.decision !== "approve" && command.decision !== "reject") throw new GalleryError("invalid");
+        await galleryRpc(client, "club_gallery_review_photo", {
+          ...reviewTarget(clubId, command.id, command.kind, command.postId), p_decision: command.decision,
+        });
+      } else if (command.type === "remove") await galleryRpc(client, "club_gallery_remove", target);
       else if (command.type === "like") {
         if (typeof command.liked !== "boolean") throw new GalleryError("invalid");
         await galleryRpc(client, "club_gallery_set_like", { ...target, p_liked: command.liked });

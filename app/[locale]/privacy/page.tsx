@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 
+import { clubCommunicationPrivacy } from "@/lib/club-communication-privacy";
 import { isLocale, locales, type Locale } from "@/lib/locales";
 
 type LocalePageProps = {
@@ -63,37 +64,37 @@ const metadataByLocale: Partial<Record<Locale, { title: string; description: str
 const uiByLocale: Partial<Record<Locale, { pageTitle: string; lastUpdated: string; backToHome: string }>> = {
   en: {
     pageTitle: "Privacy Policy for Bike ME",
-    lastUpdated: "Last updated: August 25, 2026",
+    lastUpdated: "Last updated: December 9, 2026",
     backToHome: "Back to home"
   },
   da: {
     pageTitle: "Privatlivspolitik for Bike ME",
-    lastUpdated: "Senest opdateret: 25. august 2026",
+    lastUpdated: "Senest opdateret: 9. december 2026",
     backToHome: "Tilbage til forsiden"
   },
   de: {
     pageTitle: "Datenschutzerklärung für Bike ME",
-    lastUpdated: "Zuletzt aktualisiert: 25. August 2026",
+    lastUpdated: "Zuletzt aktualisiert: 9. Dezember 2026",
     backToHome: "Zur Startseite"
   },
   es: {
     pageTitle: "Política de privacidad de Bike ME",
-    lastUpdated: "Última actualización: 25 de agosto de 2026",
+    lastUpdated: "Última actualización: 9 de diciembre de 2026",
     backToHome: "Volver al inicio"
   },
   it: {
     pageTitle: "Informativa sulla privacy di Bike ME",
-    lastUpdated: "Ultimo aggiornamento: 25 agosto 2026",
+    lastUpdated: "Ultimo aggiornamento: 9 dicembre 2026",
     backToHome: "Torna alla home"
   },
   fr: {
     pageTitle: "Politique de confidentialité de Bike ME",
-    lastUpdated: "Dernière mise à jour : 25 août 2026",
+    lastUpdated: "Dernière mise à jour : 9 décembre 2026",
     backToHome: "Retour à l'accueil"
   },
   nl: {
     pageTitle: "Privacybeleid voor Bike ME",
-    lastUpdated: "Laatst bijgewerkt: 25 augustus 2026",
+    lastUpdated: "Laatst bijgewerkt: 9 december 2026",
     backToHome: "Terug naar home"
   }
 };
@@ -1026,7 +1027,7 @@ export default async function PrivacyPage({ params }: LocalePageProps) {
   const fallback = uiByLocale.en!;
   const ui = uiByLocale[locale] ?? fallback;
   const privacy = privacyContentByLocale[locale] ?? privacyContentByLocale.en;
-  const sections = [...privacy.sections, androidTestPrivacySectionByLocale[locale]];
+  const sections: PrivacySection[] = [...privacy.sections, clubCommunicationPrivacy[locale], androidTestPrivacySectionByLocale[locale]];
 
   return (
     <div className="bike-public pb-12">

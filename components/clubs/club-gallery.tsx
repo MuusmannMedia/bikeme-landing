@@ -21,6 +21,7 @@ import { subscribeOwnSignals } from "@/lib/realtime/own-signals";
 import { createClient } from "@/lib/supabase/client";
 
 import { ClubGalleryDiscussion } from "./club-gallery-discussion";
+import { ClubGalleryReview } from "./club-gallery-review";
 import { ClubReportForm, type ClubReportFields } from "./club-report-form";
 import { ClubAccessDenied, ClubHeader } from "./club-ui";
 
@@ -104,6 +105,7 @@ export function ClubGallery({ club, locale, userId }: { club: Club; locale: Loca
   const [upload, setUpload] = useState<UploadForm>(emptyUpload);
   const [task, setTask] = useState<"upload" | "report" | "remove" | null>(null);
   const [uploadRetry, setUploadRetry] = useState(false);
+  const [reviewVersion, setReviewVersion] = useState(0);
   const [feedback, setFeedback] = useState<GalleryErrorCode | null>(null);
   const [notice, setNotice] = useState<"upload" | "sentClub" | "sentBikeMe" | "removed" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -491,6 +493,7 @@ export function ClubGallery({ club, locale, userId }: { club: Club; locale: Loca
       });
       await galleryResponse(response, userId);
       if (kind === "upload") {
+        setReviewVersion(previous => previous + 1);
         setUpload(emptyUpload);
         retryBody.current = null;
         setUploadRetry(false);
@@ -572,6 +575,12 @@ export function ClubGallery({ club, locale, userId }: { club: Club; locale: Loca
           <p>{loadError ? errorMessage(loadError) : text("loading")}</p>
           {loadError ? <button type="button" className="bike-app-button" onClick={() => void refresh()}>{t("common.retry")}</button> : null}
         </div> : <>
+          {canDisplay && <>
+            {snapshot.role !== "member" && <ClubGalleryReview clubId={club.id} userId={userId} locale={locale}
+              moderator version={reviewVersion} onApproved={() => void refresh()} />}
+            <ClubGalleryReview clubId={club.id} userId={userId} locale={locale}
+              moderator={false} version={reviewVersion} />
+          </>}
           <details className="bike-app-gallery-upload">
             <summary>{text("add")}</summary>
             <form onSubmit={uploadPhotos} className="bike-app-gallery-form">

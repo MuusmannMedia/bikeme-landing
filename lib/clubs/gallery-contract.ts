@@ -42,6 +42,10 @@ export type GalleryPhoto = {
   width: number;
   height: number;
 };
+export type GalleryReviewKind = "gallery" | "post_attachment" | "post_image";
+export type GalleryReviewPhoto = GalleryPhoto & { kind: GalleryReviewKind; postId: string | null };
+export type GallerySubmission = GalleryReviewPhoto & { status: "pending" | "rejected" };
+export type GalleryReviewPage<Photo extends GalleryReviewPhoto> = { photos: Photo[]; next: GalleryCursor | null };
 export type GalleryCursor = { time: string; id: string };
 export type GalleryPage = { role: ClubRole; photos: GalleryPhoto[]; next: GalleryCursor | null; profileRevision?: number; imageShape?: ClubImageShape };
 export type GalleryComment = {
